@@ -1,55 +1,343 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  authFetch,
+  getAuthToken,
+  getCurrentUserMemory,
+  setCurrentUserMemory,
+  getGoalWeightMemory,
+  setGoalWeightMemory
+} from '../services/apiClient';
 import '../styles/progress.css';
 
+const STORAGE_GOAL_KEY = 'fitGodsSessionGoalWeight';
+
+const leerMetaSesion = () => {
+  const memoria = getGoalWeightMemory();
+  if (memoria !== null && memoria !== undefined && Number(memoria) > 0) {
+    return Number(memoria);
+  }
+  try {
+    const raw = sessionStorage.getItem(STORAGE_GOAL_KEY);
+    const num = Number(raw);
+    if (raw !== null && !Number.isNaN(num) && num > 0) {
+      setGoalWeightMemory(num);
+      return num;
+    }
+  } catch {
+    // Ignora si sessionStorage no está disponible
+  }
+  return '';
+};
+
+const guardarMetaSesion = (valor) => {
+  if (valor === null || valor === undefined || valor === '') {
+    setGoalWeightMemory(null);
+    try {
+      sessionStorage.removeItem(STORAGE_GOAL_KEY);
+    } catch {
+      // Ignora si sessionStorage no está disponible
+    }
+    return;
+  }
+  const num = Number(valor);
+  if (!Number.isNaN(num) && num > 0) {
+    setGoalWeightMemory(num);
+    try {
+      sessionStorage.setItem(STORAGE_GOAL_KEY, String(num));
+    } catch {
+      // Ignora si sessionStorage no está disponible
+    }
+  }
+};
+
+const normalizarRegistro = (reg) => ({
+  id: reg.idProgress ?? reg.id ?? `${reg.date ?? ''}-${Date.now()}-${Math.random()}`,
+  date: reg.date ?? '',
+  weight: Number(reg.weight ?? 0),
+  goalWeight:
+    reg.goalWeight !== null && reg.goalWeight !== undefined ? Number(reg.goalWeight) : null,
+  advance: Number(reg.advance ?? 0),
+  notes: reg.notes ?? reg.comments ?? ''
+});
+
+const extraerEmailDeJwt = (token) => {
+  try {
+    if (!token) return null;
+    const payloadBase64 = token.split('.')[1];
+    if (!payloadBase64) return null;
+    const base64Normal = payloadBase64.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64Normal));
+    return payload?.sub ? String(payload.sub).trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
+};
+
+const calcularPorcentajeMeta = (pesoInicial, pesoActual, pesoMeta) => {
+  const actual = Number(pesoActual);
+  const meta = Number(pesoMeta);
+
+  if (!meta || meta <= 0 || !actual || actual <= 0) {
+    return { porcentaje: 0, alcanzada: false };
+  }
+
+  const inicio = pesoInicial && Number(pesoInicial) > 0 ? Number(pesoInicial) : actual;
+  const distanciaTotal = Math.abs(meta - inicio);
+
+  if (distanciaTotal === 0) {
+    const alcanzada = actual === meta;
+    return { porcentaje: alcanzada ? 100 : 0, alcanzada };
+  }
+
+  const esBajarPeso = meta < inicio;
+  const alcanzada = esBajarPeso ? actual <= meta : actual >= meta;
+
+  if (alcanzada) {
+    return { porcentaje: 100, alcanzada: true };
+  }
+
+  const avanzado = esBajarPeso
+    ? Math.max(0, inicio - actual)
+    : Math.max(0, actual - inicio);
+
+  const porcentaje = Math.min(99, Math.max(0, Math.round((avanzado / distanciaTotal) * 100)));
+  return { porcentaje, alcanzada: false };
+};
+
 export const Progress = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const usuarioInicial = location.state?.user || getCurrentUserMemory() || null;
+
+  const [usuario, setUsuario] = useState(usuarioInicial);
+  const [userId, setUserId] = useState(usuarioInicial?.id ?? null);
   const [registros, setRegistros] = useState([]);
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
-  const [peso, setPeso] = useState('');
-  const [avance, setAvance] = useState('');
-  const [observaciones, setObservaciones] = useState('');
+  const [goalWeight, setGoalWeight] = useState(() => leerMetaSesion());
+  const [goalInput, setGoalInput] = useState('');
+  const [newGoalInput, setNewGoalInput] = useState('');
 
-  // Cargar datos al renderizar (mostrarHistorial y actualizarResumen)
-  useEffect(() => {
-    const datos = JSON.parse(localStorage.getItem('fitGodsProgreso')) || [];
-    setRegistros(datos);
-  }, []);
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [weight, setWeight] = useState('');
+  const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  // Lógica del evento submit (progressForm)
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (fecha === '' || peso === '' || avance === '') {
-      alert('Completa los campos obligatorios.');
-      return;
+  const resolverUsuarioActual = async () => {
+    const enMemoria = getCurrentUserMemory();
+    if (enMemoria?.id) {
+      setUsuario(enMemoria);
+      setUserId(enMemoria.id);
+      return enMemoria;
     }
 
-    if (Number(peso) <= 0 || Number(avance) < 0 || Number(avance) > 100) {
-      alert('Ingresa valores válidos.');
-      return;
+    if (usuario?.id) {
+      return usuario;
     }
 
-    const nuevoRegistro = {
-      fecha: fecha,
-      peso: Number(peso),
-      avance: Number(avance),
-      observaciones: observaciones.trim()
-    };
+    const token = getAuthToken();
+    if (!token) return null;
 
-    const nuevosRegistros = [...registros, nuevoRegistro];
-    setRegistros(nuevosRegistros);
-    localStorage.setItem('fitGodsProgreso', JSON.stringify(nuevosRegistros));
+    const emailToken = extraerEmailDeJwt(token);
 
-    // Resetear campos
-    setPeso('');
-    setAvance('');
-    setObservaciones('');
-    setFecha(new Date().toISOString().split('T')[0]);
+    try {
+      const res = await authFetch('/api/users/all');
+      if (!res.ok) return null;
 
-    alert('Registro guardado correctamente.');
+      const listaUsuarios = await res.json().catch(() => []);
+      if (!Array.isArray(listaUsuarios)) return null;
+
+      const encontrado = emailToken
+        ? listaUsuarios.find(
+            (u) => u?.email && String(u.email).trim().toLowerCase() === emailToken
+          )
+        : listaUsuarios[0];
+
+      if (encontrado?.id) {
+        setUsuario(encontrado);
+        setUserId(encontrado.id);
+        setCurrentUserMemory(encontrado);
+        return encontrado;
+      }
+    } catch (error) {
+      console.error('Error al cargar datos del usuario:', error);
+    }
+
+    return null;
   };
 
-  const ultimoRegistro = registros[registros.length - 1] || { peso: 0, avance: 0 };
+  const cargarProgreso = async (idResuelto) => {
+    if (!idResuelto) return;
+
+    try {
+      const res = await authFetch(`/api/progress/user/${idResuelto}`);
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        console.error('Error al obtener el progreso:', data);
+        return;
+      }
+
+      const lista = Array.isArray(data)
+        ? data
+        : (data?.content || data?.registros || data?.progress || []);
+
+      const normalizados = lista.map(normalizarRegistro);
+      setRegistros(normalizados);
+
+      const ultimoConMeta = [...normalizados]
+        .reverse()
+        .find((r) => Number(r.goalWeight) > 0);
+      if (ultimoConMeta) {
+        const metaBD = Number(ultimoConMeta.goalWeight);
+        setGoalWeight(metaBD);
+        guardarMetaSesion(metaBD);
+      }
+    } catch (error) {
+      console.error('Error de red al cargar progreso:', error);
+    }
+  };
+
+  useEffect(() => {
+    const inicializarDatos = async () => {
+      const token = getAuthToken();
+      if (!token) {
+        navigate('/login');
+        return;
+      }
+
+      const metaGuardada = leerMetaSesion();
+      if (metaGuardada !== '') {
+        setGoalWeight(metaGuardada);
+      }
+
+      const userResuelto = await resolverUsuarioActual();
+      const idFinal = userResuelto?.id ?? userId;
+      if (idFinal) {
+        await cargarProgreso(idFinal);
+      }
+    };
+
+    inicializarDatos();
+  }, []);
+
+  const handleGuardarMeta = (e) => {
+    e.preventDefault();
+    const valor = Number(goalInput);
+    if (!valor || valor <= 0 || valor > 300) {
+      alert('Ingresa una meta de peso válida (kg).');
+      return;
+    }
+    setGoalWeight(valor);
+    guardarMetaSesion(valor);
+    setGoalInput('');
+  };
+
+  const handleEstablecerNuevaMeta = (e) => {
+    e.preventDefault();
+    const valor = Number(newGoalInput);
+    if (!valor || valor <= 0 || valor > 300) {
+      alert('Ingresa una nueva meta de peso válida (kg).');
+      return;
+    }
+    setGoalWeight(valor);
+    guardarMetaSesion(valor);
+    setNewGoalInput('');
+  };
+
+  const primerRegistro = registros[0] || null;
+  const ultimoRegistro = registros[registros.length - 1] || { weight: 0, advance: 0 };
+
+  const metaActiva = Number(goalWeight) > 0;
+  const { porcentaje: avanceCalculado, alcanzada: metaAlcanzada } = metaActiva
+    ? calcularPorcentajeMeta(primerRegistro?.weight, ultimoRegistro.weight, goalWeight)
+    : { porcentaje: ultimoRegistro.advance || 0, alcanzada: false };
+
+  const registrosConAvance = registros.map((reg) => {
+    if (!metaActiva) return reg;
+    const { porcentaje } = calcularPorcentajeMeta(primerRegistro?.weight, reg.weight, goalWeight);
+    return { ...reg, advance: porcentaje };
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (date === '' || weight === '') {
+      alert('Completa la fecha y el peso.');
+      return;
+    }
+
+    const pesoNum = Number(weight);
+    if (pesoNum <= 0 || pesoNum > 300) {
+      alert('Ingresa un peso válido.');
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token) {
+      alert('Inicia sesión para guardar tu progreso.');
+      navigate('/login');
+      return;
+    }
+
+    const userResuelto = await resolverUsuarioActual();
+    const idUsuarioFinal = userResuelto?.id ?? userId;
+    if (!idUsuarioFinal) {
+      alert('No se pudo obtener el ID del usuario actual.');
+      return;
+    }
+
+    const pesoInicialRef = primerRegistro?.weight || pesoNum;
+    const { porcentaje: advanceCalculado } = metaActiva
+      ? calcularPorcentajeMeta(pesoInicialRef, pesoNum, goalWeight)
+      : { porcentaje: 0 };
+
+    const nuevoRegistro = {
+      date,
+      weight: pesoNum,
+      goalWeight: metaActiva ? Number(goalWeight) : null,
+      advance: advanceCalculado,
+      notes: notes.trim(),
+      user: { id: Number(idUsuarioFinal) }
+    };
+
+    setLoading(true);
+    try {
+      const res = await authFetch('/api/progress/new', {
+        method: 'POST',
+        body: JSON.stringify(nuevoRegistro),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        console.error('Error al guardar progreso:', data);
+        alert(data.message || data.error || 'No se pudo guardar el registro en el servidor.');
+        return;
+      }
+
+      await cargarProgreso(idUsuarioFinal);
+
+      const usuarioActual = getCurrentUserMemory() || usuario;
+      if (usuarioActual) {
+        const usuarioConPeso = { ...usuarioActual, weight: pesoNum };
+        setUsuario(usuarioConPeso);
+        setCurrentUserMemory(usuarioConPeso);
+      }
+
+      setWeight('');
+      setNotes('');
+      setDate(new Date().toISOString().split('T')[0]);
+
+      alert('Registro guardado correctamente.');
+    } catch (error) {
+      console.error('Error al guardar progreso:', error);
+      alert('No se pudo conectar con el servidor para guardar el registro.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const nombreUsuario = usuario?.name || usuario?.nombre || 'Usuario';
 
   return (
     <>
@@ -62,81 +350,159 @@ export const Progress = () => {
 
       <main className="progress-container">
         <section className="page-intro">
-          <span className="section-label">SEGUIMIENTO</span>
+          <span className="section-label">SEGUIMIENTO · {nombreUsuario}</span>
           <h1>Mi progreso</h1>
-          <p>Consulta tus avances y registra tus resultados.</p>
+          <p>Define tu meta de peso, registra tus avances y mide tu porcentaje.</p>
         </section>
 
-        {/* Tarjetas de resumen */}
+        <section className="goal-section">
+          <h2>Meta de peso</h2>
+          {!metaActiva ? (
+            <form onSubmit={handleGuardarMeta} className="goal-form">
+              <div className="input-group">
+                <label htmlFor="goalWeight">Peso meta (kg)</label>
+                <input
+                  type="number"
+                  id="goalWeight"
+                  value={goalInput}
+                  onChange={(e) => setGoalInput(e.target.value)}
+                  placeholder="Ej. 62"
+                  min="1"
+                  max="300"
+                  step="0.1"
+                  required
+                />
+              </div>
+              <button type="submit" className="save-button">
+                GUARDAR META
+              </button>
+            </form>
+          ) : (
+            <div className="goal-summary">
+              <p>
+                Meta actual: <strong>{goalWeight} kg</strong> · Peso registrado:{' '}
+                <strong>{ultimoRegistro.weight} kg</strong>
+              </p>
+
+              {metaAlcanzada && (
+                <div className="goal-achieved-box">
+                  <h3>¡Meta alcanzada!</h3>
+                  <p>Llegaste a tu objetivo de {goalWeight} kg. Establece una meta nueva:</p>
+                  <form onSubmit={handleEstablecerNuevaMeta} className="goal-form">
+                    <div className="input-group">
+                      <label htmlFor="newGoalWeight">Nueva meta de peso (kg)</label>
+                      <input
+                        type="number"
+                        id="newGoalWeight"
+                        value={newGoalInput}
+                        onChange={(e) => setNewGoalInput(e.target.value)}
+                        placeholder="Ej. 60"
+                        min="1"
+                        max="300"
+                        step="0.1"
+                        required
+                      />
+                    </div>
+                    <button type="submit" className="save-button">
+                      ESTABLECER META NUEVA
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
         <section className="summary-grid">
           <article className="summary-card">
             <span className="summary-label">PESO ACTUAL</span>
-            <strong id="currentWeight">{ultimoRegistro.peso} kg</strong>
+            <strong id="currentWeight">{ultimoRegistro.weight} kg</strong>
           </article>
           <article className="summary-card">
             <span className="summary-label">AVANCE</span>
-            <strong id="currentProgress">{ultimoRegistro.avance}%</strong>
+            <strong id="currentProgress">{avanceCalculado}%</strong>
           </article>
           <article className="summary-card">
-            <span className="summary-label">REGISTROS</span>
-            <strong id="recordCount">{registros.length}</strong>
+            <span className="summary-label">META</span>
+            <strong id="goalWeightDisplay">{metaActiva ? `${goalWeight} kg` : 'Sin definir'}</strong>
           </article>
         </section>
 
         <section className="progress-section">
           <div className="section-title">
-            <h2>Avance general</h2>
-            <span id="progressPercentage">{ultimoRegistro.avance}%</span>
+            <h2>Avance hacia la meta</h2>
+            <span id="progressPercentage">{avanceCalculado}%</span>
           </div>
           <div className="progress-bar">
-            <div id="progressFill" className="progress-fill" style={{ width: `${ultimoRegistro.avance}%` }}></div>
+            <div
+              id="progressFill"
+              className="progress-fill"
+              style={{ width: `${avanceCalculado}%` }}
+            ></div>
           </div>
         </section>
 
-        {/* Formulario */}
         <section className="register-progress">
-          <h2>Registrar progreso</h2>
+          <h2>Registrar peso</h2>
           <form id="progressForm" onSubmit={handleSubmit}>
             <div className="form-row">
               <div className="input-group">
-                <label htmlFor="fecha">Fecha</label>
-                <input type="date" id="fecha" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+                <label htmlFor="date">Fecha</label>
+                <input
+                  type="date"
+                  id="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
               </div>
               <div className="input-group">
-                <label htmlFor="peso">Peso (kg)</label>
-                <input type="number" id="peso" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="Ej. 60" min="1" max="300" step="0.1" required />
+                <label htmlFor="weight">Peso (kg)</label>
+                <input
+                  type="number"
+                  id="weight"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
+                  placeholder="Ej. 62"
+                  min="1"
+                  max="300"
+                  step="0.1"
+                  required
+                />
               </div>
             </div>
 
             <div className="input-group">
-              <label htmlFor="avance">Porcentaje de avance</label>
-              <input type="number" id="avance" value={avance} onChange={(e) => setAvance(e.target.value)} placeholder="Ej. 70" min="0" max="100" required />
+              <label htmlFor="notes">Observaciones</label>
+              <textarea
+                id="notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows="3"
+                placeholder="Escribe cómo te fue..."
+              ></textarea>
             </div>
 
-            <div className="input-group">
-              <label htmlFor="observaciones">Observaciones</label>
-              <textarea id="observaciones" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} rows="3" placeholder="Escribe cómo te fue..."></textarea>
-            </div>
-
-            <button type="submit" className="save-button">GUARDAR REGISTRO</button>
+            <button type="submit" className="save-button" disabled={loading}>
+              {loading ? 'GUARDANDO...' : 'GUARDAR REGISTRO'}
+            </button>
           </form>
         </section>
 
-        {/* Historial renderizado dinámicamente de JS */}
         <section className="history-section">
           <h2>Historial</h2>
           <div id="historyContainer">
-            {registros.length === 0 ? (
+            {registrosConAvance.length === 0 ? (
               <div className="empty-history">Todavía no tienes registros de progreso.</div>
             ) : (
-              [...registros].reverse().map((reg, idx) => (
-                <article className="history-item" key={idx}>
-                  <div className="history-date">{reg.fecha}</div>
+              [...registrosConAvance].reverse().map((reg) => (
+                <article className="history-item" key={reg.id}>
+                  <div className="history-date">{reg.date}</div>
                   <div className="history-info">
-                    <h3>Avance registrado: {reg.avance}%</h3>
-                    <p>{reg.observaciones || 'Sin observaciones'}</p>
+                    <h3>Avance registrado: {reg.advance}%</h3>
+                    <p>{reg.notes || 'Sin observaciones'}</p>
                   </div>
-                  <div className="history-weight">{reg.peso} kg</div>
+                  <div className="history-weight">{reg.weight} kg</div>
                 </article>
               ))
             )}

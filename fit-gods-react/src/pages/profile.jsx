@@ -1,63 +1,258 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  authFetch,
+  getAuthToken,
+  clearAuthToken,
+  getCurrentUserMemory,
+  setCurrentUserMemory
+} from '../services/apiClient';
+import { ConfirmModal, ToastNotification } from '../components/fitAlert';
 import '../styles/profile.css';
+
+const STORAGE_GOAL_KEY = 'fitGodsSessionGoalWeight';
+
+const datosIniciales = {
+  id: null,
+  name: '',
+  surname: '',
+  email: '',
+  password: '',
+  dateOfBirth: '',
+  weight: '',
+  height: '',
+  objective: 'Ganar masa muscular'
+};
+
+const extraerEmailDeJwt = (token) => {
+  try {
+    if (!token) return null;
+    const payloadBase64 = token.split('.')[1];
+    if (!payloadBase64) return null;
+    const base64Normal = payloadBase64.replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64Normal));
+    return payload?.sub ? String(payload.sub).trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
+};
+
+const normalizarUsuario = (raw = {}) => ({
+  ...datosIniciales,
+  ...raw,
+  id: raw.id ?? datosIniciales.id,
+  name: raw.name ?? raw.nombre ?? '',
+  surname: raw.surname ?? raw.apellido ?? '',
+  email: raw.email ?? raw.correo ?? '',
+  password: raw.password ?? '',
+  dateOfBirth: raw.dateOfBirth ? String(raw.dateOfBirth).split('T')[0] : '',
+  weight: raw.weight ?? '',
+  height: raw.height ?? '',
+  objective: raw.objective ?? raw.objetive ?? raw.objetivo ?? datosIniciales.objective
+});
 
 export const Profile = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const datosIniciales = {
-    nombre: '',
-    apellido: '',
-    correo: 'correo@ejemplo.com',
-    fechaNacimiento: '',
-    peso: 55,
-    estatura: 1.70,
-    objetivo: 'Ganar masa muscular'
+  const usuarioInicial = location.state?.user || getCurrentUserMemory() || null;
+  const [usuario, setUsuario] = useState(() =>
+    usuarioInicial ? normalizarUsuario(usuarioInicial) : datosIniciales
+  );
+  const [saving, setSaving] = useState(false);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ id: Date.now(), message, type });
   };
 
-  const [usuario, setUsuario] = useState(datosIniciales);
-
-  // Cargar función cargarPerfil de JS
   useEffect(() => {
-    const usuarioGuardado = JSON.parse(localStorage.getItem('fitGodsUsuario'));
-    if (usuarioGuardado) {
-      setUsuario(usuarioGuardado);
-    }
-  }, []);
-
-  const handleChange = (e) => {
-    setUsuario({
-      ...usuario,
-      [e.target.id]: e.target.value
-    });
-  };
-
-  // Evento submit (profileForm)
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!usuario.nombre.trim() || !usuario.apellido.trim() || !usuario.correo.trim()) {
-      alert('Completa los campos obligatorios.');
+    const token = getAuthToken();
+    if (!token) {
+      navigate('/login');
       return;
     }
 
-    localStorage.setItem('fitGodsUsuario', JSON.stringify(usuario));
-    alert('Los datos se actualizaron correctamente.');
+    const cargarPerfilYUltimoPeso = async () => {
+      let actual = location.state?.user || getCurrentUserMemory() || null;
+
+      if (actual) {
+        const normalizado = normalizarUsuario(actual);
+        setUsuario(normalizado);
+        setCurrentUserMemory(normalizado);
+      }
+
+      const emailToken = extraerEmailDeJwt(token);
+
+      try {
+        const res = await authFetch('/api/users/all');
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          const lista = Array.isArray(data)
+            ? data
+            : (data?.content || data?.users || data?.data || []);
+
+          const encontrado = actual?.id
+            ? lista.find((u) => Number(u?.id) === Number(actual.id))
+            : emailToken
+              ? lista.find((u) => u?.email && String(u.email).trim().toLowerCase() === emailToken)
+              : lista[0];
+
+          if (encontrado) {
+            actual = normalizarUsuario({ ...actual, ...encontrado });
+            setUsuario(actual);
+            setCurrentUserMemory(actual);
+          }
+        }
+
+        const idUsuario = actual?.id;
+        if (idUsuario) {
+          const resProg = await authFetch(`/api/progress/user/${idUsuario}`);
+          if (resProg.ok) {
+            const progData = await resProg.json().catch(() => null);
+            const registros = Array.isArray(progData)
+              ? progData
+              : (progData?.content || progData?.registros || progData?.progress || []);
+
+            if (registros.length > 0) {
+              const ultimo = registros[registros.length - 1];
+              if (ultimo?.weight !== undefined && ultimo?.weight !== null && ultimo.weight !== '') {
+                const conPesoActual = normalizarUsuario({
+                  ...actual,
+                  weight: Number(ultimo.weight)
+                });
+                setUsuario(conPesoActual);
+                setCurrentUserMemory(conPesoActual);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        if (error.message !== 'Sesión expirada o no autorizada.') {
+          console.error('Error al cargar el perfil desde el backend:', error);
+        }
+      }
+    };
+
+    cargarPerfilYUltimoPeso();
+  }, [location.state]);
+
+  const handleChange = (e) => {
+    const campo = e.target.id;
+    if (!['name', 'surname', 'dateOfBirth', 'height', 'objective'].includes(campo)) {
+      return;
+    }
+
+    setUsuario((prev) => ({
+      ...prev,
+      [campo]: e.target.value
+    }));
   };
 
-  // Evento del botón de cerrar sesión
-  const handleLogout = () => {
-    const confirmar = window.confirm('¿Deseas cerrar sesión?');
-    if (confirmar) {
-      localStorage.removeItem('fitGodsUsuarioActivo');
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    const emailLimpio = (usuario.email || '').trim().toLowerCase();
+    if (!usuario.name.trim() || !usuario.surname.trim() || !emailLimpio) {
+      showToast('Completa los campos obligatorios.', 'warning');
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token) {
+      showToast('Inicia sesión para guardar cambios en tu cuenta.', 'error');
       navigate('/login');
+      return;
+    }
+
+    const idUsuario = usuario.id;
+    if (!idUsuario) {
+      showToast('No se encontró el ID del usuario para actualizar el perfil.', 'error');
+      return;
+    }
+
+    const payload = {
+      id: Number(idUsuario),
+      name: usuario.name.trim(),
+      surname: usuario.surname.trim(),
+      email: emailLimpio,
+      password: usuario.password || null,
+      dateOfBirth: usuario.dateOfBirth || null,
+      weight: usuario.weight === '' ? null : Number(usuario.weight),
+      height: usuario.height === '' ? null : Number(usuario.height),
+      objective: usuario.objective
+    };
+
+    setSaving(true);
+    try {
+      const res = await authFetch(`/api/users/update/${idUsuario}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        showToast(
+          data.message || data.error || 'No se pudieron guardar los cambios en el servidor.',
+          'error'
+        );
+        return;
+      }
+
+      const actualizado = normalizarUsuario({
+        ...usuario,
+        ...payload,
+        ...(data && typeof data === 'object' ? data : {}),
+        weight: usuario.weight
+      });
+
+      setUsuario(actualizado);
+      setCurrentUserMemory(actualizado);
+      showToast('Los datos se actualizaron correctamente.', 'success');
+    } catch (error) {
+      if (error.message !== 'Sesión expirada o no autorizada.') {
+        console.error('Error al sincronizar perfil:', error);
+        showToast('No se pudo conectar con el servidor para guardar los cambios.', 'error');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
-  const nombreCompleto = `${usuario.nombre || ''} ${usuario.apellido || ''}`.trim() || 'Usuario';
+  const handleLogout = () => {
+    setConfirmLogoutOpen(true);
+  };
+
+  const confirmarCerrarSesion = () => {
+    setConfirmLogoutOpen(false);
+    clearAuthToken();
+    try {
+      sessionStorage.removeItem(STORAGE_GOAL_KEY);
+    } catch {
+      // Ignora si sessionStorage no está disponible
+    }
+    navigate('/login');
+  };
+
+  const nombreCompleto = `${usuario.name || ''} ${usuario.surname || ''}`.trim() || 'Usuario';
 
   return (
     <>
+      <ToastNotification toast={toast} onClose={() => setToast(null)} />
+
+      <ConfirmModal
+        open={confirmLogoutOpen}
+        title="Cerrar sesión"
+        message="¿Quieres cerrar sesión en FIT GODS?"
+        confirmText="Cerrar sesión"
+        cancelText="Cancelar"
+        variant="primary"
+        onConfirm={confirmarCerrarSesion}
+        onCancel={() => setConfirmLogoutOpen(false)}
+      />
+
       <header className="top-header">
         <Link to="/home" className="brand">
           <img src="/assets/logo.png" alt="Logo FIT GODS" className="header-logo" />
@@ -69,14 +264,14 @@ export const Profile = () => {
         <section className="page-intro">
           <span className="section-label">MI CUENTA</span>
           <h1>Mi perfil</h1>
-          <p>Consulta y actualiza tu información personal.</p>
+          <p>Actualiza tu nombre, apellido, fecha de nacimiento, objetivo o estatura. El peso viene de tu progreso.</p>
         </section>
 
         <section className="profile-card">
           <div className="profile-avatar">👤</div>
           <div className="profile-main-info">
             <h2 id="profileName">{nombreCompleto}</h2>
-            <p id="profileEmail">{usuario.correo || 'Sin correo registrado'}</p>
+            <p id="profileEmail">{usuario.email || 'Sin correo registrado'}</p>
           </div>
         </section>
 
@@ -89,39 +284,52 @@ export const Profile = () => {
           <form id="profileForm" onSubmit={handleSubmit}>
             <div className="form-row">
               <div className="input-group">
-                <label htmlFor="nombre">Nombre</label>
-                <input type="text" id="nombre" value={usuario.nombre} onChange={handleChange} required />
+                <label htmlFor="name">Nombre</label>
+                <input type="text" id="name" value={usuario.name} onChange={handleChange} required />
               </div>
               <div className="input-group">
-                <label htmlFor="apellido">Apellido</label>
-                <input type="text" id="apellido" value={usuario.apellido} onChange={handleChange} required />
+                <label htmlFor="surname">Apellido</label>
+                <input type="text" id="surname" value={usuario.surname} onChange={handleChange} required />
               </div>
             </div>
 
             <div className="input-group">
-              <label htmlFor="correo">Correo electrónico</label>
-              <input type="email" id="correo" value={usuario.correo} onChange={handleChange} required />
+              <label htmlFor="email">Correo electrónico (no editable)</label>
+              <input
+                type="email"
+                id="email"
+                value={usuario.email}
+                readOnly
+                disabled
+              />
             </div>
 
             <div className="input-group">
-              <label htmlFor="fechaNacimiento">Fecha de nacimiento</label>
-              <input type="date" id="fechaNacimiento" value={usuario.fechaNacimiento} onChange={handleChange} />
+              <label htmlFor="dateOfBirth">Fecha de nacimiento</label>
+              <input type="date" id="dateOfBirth" value={usuario.dateOfBirth} onChange={handleChange} />
             </div>
 
             <div className="form-row">
               <div className="input-group">
-                <label htmlFor="peso">Peso (kg)</label>
-                <input type="number" id="peso" value={usuario.peso} onChange={handleChange} step="0.1" />
+                <label htmlFor="weight">Peso (kg) - desde Progreso</label>
+                <input
+                  type="number"
+                  id="weight"
+                  value={usuario.weight}
+                  readOnly
+                  disabled
+                  step="0.1"
+                />
               </div>
               <div className="input-group">
-                <label htmlFor="estatura">Estatura (m)</label>
-                <input type="number" id="estatura" value={usuario.estatura} onChange={handleChange} step="0.01" />
+                <label htmlFor="height">Estatura (m)</label>
+                <input type="number" id="height" value={usuario.height} onChange={handleChange} step="0.01" />
               </div>
             </div>
 
             <div className="input-group">
-              <label htmlFor="objetivo">Objetivo</label>
-              <select id="objetivo" value={usuario.objetivo} onChange={handleChange}>
+              <label htmlFor="objective">Objetivo</label>
+              <select id="objective" value={usuario.objective} onChange={handleChange}>
                 <option value="Perder peso">Perder peso</option>
                 <option value="Ganar masa muscular">Ganar masa muscular</option>
                 <option value="Mejorar condición física">Mejorar condición física</option>
@@ -129,7 +337,9 @@ export const Profile = () => {
               </select>
             </div>
 
-            <button type="submit" className="save-button">GUARDAR CAMBIOS</button>
+            <button type="submit" className="save-button" disabled={saving}>
+              {saving ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
+            </button>
           </form>
         </section>
 

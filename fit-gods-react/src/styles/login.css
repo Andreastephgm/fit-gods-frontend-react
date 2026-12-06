@@ -13,25 +13,19 @@ body {
 
 .login-container {
     min-height: 100vh;
-
     display: flex;
     justify-content: center;
     align-items: center;
-
     padding: 20px;
 }
 
 .login-card {
     width: 100%;
     max-width: 450px;
-
     background-color: #111111;
-
     border: 1px solid #252525;
     border-radius: 20px;
-
     padding: 35px 30px;
-
     box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
 }
 
@@ -43,47 +37,34 @@ body {
 .logo-image {
     width: 90px;
     height: 90px;
-
     object-fit: contain;
-
     margin-bottom: 10px;
 }
 
 .logo-container h1 {
     color: #DFFF2E;
-
     font-size: 32px;
-
     font-weight: bold;
-
     letter-spacing: 2px;
 }
 
 .slogan {
     color: #A8A8A8;
-
     font-size: 12px;
-
     letter-spacing: 2px;
-
     margin-top: 5px;
 }
 
 .login-content h2 {
     font-size: 26px;
-
     margin-bottom: 10px;
-
     font-weight: bold;
-
     text-align: left;
 }
 
 .description {
     color: #A8A8A8;
-
     font-size: 13px !important;
-
     margin-bottom: 25px;
 }
 
@@ -93,29 +74,19 @@ body {
 
 .input-group label {
     display: block;
-
     color: #FFFFFF;
-
     font-size: 14px;
-
     margin-bottom: 8px;
 }
 
 .input-group input {
     width: 100%;
-
     padding: 14px;
-
     background-color: #1A1A1A;
-
     color: #FFFFFF;
-
     border: 1px solid #333333;
-
     border-radius: 10px;
-
     outline: none;
-
     font-size: 14px;
 }
 
@@ -133,34 +104,22 @@ body {
 
 .toggle-password {
     position: absolute;
-
     right: 10px;
     top: 50%;
-
     transform: translateY(-50%);
-
     border: none;
-
     background: transparent;
-
     color: #DFFF2E;
-
     cursor: pointer;
-
     font-size: 12px;
 }
 
 .forgot-password {
     display: block;
-
     color: #DFFF2E;
-
     text-align: right;
-
     font-size: 13px;
-
     text-decoration: none;
-
     margin-bottom: 25px;
 }
 
@@ -170,23 +129,14 @@ body {
 
 .login-button {
     width: 100%;
-
     padding: 14px;
-
     border: none;
-
     border-radius: 10px;
-
     background-color: #DFFF2E;
-
     color: #000000;
-
     font-size: 14px;
-
     font-weight: 700;
-
     cursor: pointer;
-
     transition: 0.2s;
 }
 
@@ -196,19 +146,14 @@ body {
 
 .register-text {
     text-align: center;
-
     color: #A8A8A8;
-
     font-size: 14px;
-
     margin-top: 25px;
 }
 
 .register-text a {
     color: #DFFF2E;
-
     text-decoration: none;
-
     font-weight: 600;
 }
 
@@ -216,8 +161,202 @@ body {
     text-decoration: underline;
 }
 
-@media (max-width: 480px) {
+/* Notificaciones Toast */
+.fg-toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 360px;
+    width: calc(100% - 40px);
+    pointer-events: none;
+}
 
+.fg-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    background-color: #141414;
+    border: 1px solid #2b2b2b;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+    animation: fgToastIn 0.22s ease-out;
+}
+
+.fg-toast--success {
+    border-color: rgba(223, 255, 46, 0.55);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(223, 255, 46, 0.12);
+}
+
+.fg-toast--success .fg-toast__badge {
+    color: #dfff2e;
+}
+
+.fg-toast--error {
+    border-color: rgba(255, 92, 92, 0.65);
+    background-color: #1a1111;
+}
+
+.fg-toast--error .fg-toast__badge {
+    color: #ff6b6b;
+}
+
+.fg-toast--warning {
+    border-color: rgba(255, 196, 46, 0.6);
+}
+
+.fg-toast--warning .fg-toast__badge {
+    color: #ffc42e;
+}
+
+.fg-toast__body {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    line-height: 1.4;
+}
+
+.fg-toast__badge {
+    font-size: 15px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.fg-toast__close {
+    background: transparent;
+    border: none;
+    color: #888888;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: color 0.15s ease;
+}
+
+.fg-toast__close:hover {
+    color: #ffffff;
+}
+
+@keyframes fgToastIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Modal de confirmación */
+.fg-confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    background-color: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fgFadeIn 0.18s ease-out;
+}
+
+.fg-confirm-modal {
+    width: 100%;
+    max-width: 400px;
+    background-color: #121212;
+    border: 1px solid #2c2c2c;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+}
+
+.fg-confirm-modal h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 8px;
+}
+
+.fg-confirm-modal p {
+    font-size: 13px;
+    color: #b0b0b0;
+    line-height: 1.5;
+    margin-bottom: 20px;
+}
+
+.fg-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.fg-confirm-btn-cancel {
+    padding: 9px 16px;
+    border-radius: 9px;
+    border: 1px solid #3a3a3a;
+    background-color: transparent;
+    color: #cccccc;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fg-confirm-btn-cancel:hover {
+    border-color: #ffffff;
+    color: #ffffff;
+}
+
+.fg-confirm-btn-danger {
+    padding: 9px 16px;
+    border-radius: 9px;
+    border: none;
+    background-color: #ff5c5c;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.fg-confirm-btn-danger:hover {
+    background-color: #ff7373;
+}
+
+.fg-confirm-btn-primary {
+    padding: 9px 16px;
+    border-radius: 9px;
+    border: none;
+    background-color: #dfff2e;
+    color: #000000;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.fg-confirm-btn-primary:hover {
+    background-color: #e8ff66;
+}
+
+@keyframes fgFadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 480px) {
     .login-container {
         padding: 15px;
     }

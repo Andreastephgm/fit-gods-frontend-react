@@ -343,7 +343,7 @@ export const Routines = () => {
       setLoading(true);
       try {
         const userResuelto = await resolverUsuario();
-        const idFinal = userResuelto?.id ?? userId;
+        const idFinal = userResuelto?.id ?? usuarioInicial?.id ?? null;
         await cargarCatalogoEjercicios();
         if (idFinal) {
           await cargarRutinasYEjercicios(idFinal);
@@ -354,7 +354,7 @@ export const Routines = () => {
     };
 
     inicializar();
-  }, [navigate, resolverUsuario, cargarCatalogoEjercicios, cargarRutinasYEjercicios, userId]);
+  }, [navigate, resolverUsuario, cargarCatalogoEjercicios, cargarRutinasYEjercicios, usuarioInicial?.id]);
 
   const handleAgregarEjercicio = () => {
     if (!ejercicioSeleccionadoNombre) return;
@@ -412,6 +412,7 @@ export const Routines = () => {
     setRoutineObjective('');
     setEjercicioSeleccionadoNombre('');
     setEjerciciosSeleccionados([]);
+    setStatusMsg('');
   };
 
   const handlePrepararEdicion = (rutina) => {
@@ -488,6 +489,7 @@ export const Routines = () => {
 
     const res = await authFetch('/api/routine-exercises/new', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
 
@@ -534,6 +536,7 @@ export const Routines = () => {
       if (editingRoutine?.id) {
         const resUpdate = await authFetch(`/api/routines/update/${editingRoutine.id}`, {
           method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             idRoutine: Number(editingRoutine.id),
             name: nombreLimpio,
@@ -573,6 +576,7 @@ export const Routines = () => {
           if (origMatch?.id) {
             await authFetch(`/api/routine-exercises/update/${origMatch.id}`, {
               method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 idRoutineExercise: Number(origMatch.id),
                 exerciseName: actual.exerciseName,
@@ -591,6 +595,7 @@ export const Routines = () => {
       } else {
         const resCreate = await authFetch('/api/routines/new', {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: nombreLimpio,
             objective: routineObjective.trim() || 'Rutina personalizada',
@@ -939,4 +944,3 @@ export const Routines = () => {
     </>
   );
 };
-

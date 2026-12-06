@@ -136,7 +136,7 @@ export const Profile = () => {
     };
 
     cargarPerfilYUltimoPeso();
-  }, [location.state]);
+  }, [location.state, navigate]);
 
   const handleChange = (e) => {
     const campo = e.target.id;
@@ -188,6 +188,7 @@ export const Profile = () => {
     try {
       const res = await authFetch(`/api/users/update/${idUsuario}`, {
         method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 

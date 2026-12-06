@@ -100,7 +100,7 @@ export const Home = () => {
 
     const cargarDatos = async () => {
       try {
-        let userActual = location.state?.user || getCurrentUserMemory() || usuario;
+        let userActual = location.state?.user || getCurrentUserMemory() || null;
 
         if (!userActual?.id) {
           const emailToken = extraerEmailDeJwt(token);
@@ -192,7 +192,7 @@ export const Home = () => {
     };
 
     cargarDatos();
-  }, [location.state]);
+  }, [location.state, navigate]);
 
   const confirmarCerrarSesion = () => {
     setConfirmLogoutOpen(false);
@@ -208,15 +208,15 @@ export const Home = () => {
   return (
     <>
       <ConfirmModal
-  open={confirmLogoutOpen}
-  title="Cerrar sesión"
-  message="¿Quieres cerrar sesión en FIT GODS?"
-  confirmText="Cerrar sesión"
-  cancelText="Cancelar"
-  variant="primary"
-  onConfirm={confirmarCerrarSesion}
-  onCancel={() => setConfirmLogoutOpen(false)}
-/>
+        open={confirmLogoutOpen}
+        title="Cerrar sesión"
+        message="¿Quieres cerrar sesión en FIT GODS?"
+        confirmText="Cerrar sesión"
+        cancelText="Cancelar"
+        variant="primary"
+        onConfirm={confirmarCerrarSesion}
+        onCancel={() => setConfirmLogoutOpen(false)}
+      />
 
       <header className="top-header">
         <div className="brand">

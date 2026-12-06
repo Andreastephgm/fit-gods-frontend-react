@@ -218,7 +218,8 @@ export const Progress = () => {
     };
 
     inicializarDatos();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigate]);
 
   const handleGuardarMeta = (e) => {
     e.preventDefault();
@@ -304,6 +305,7 @@ export const Progress = () => {
     try {
       const res = await authFetch('/api/progress/new', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(nuevoRegistro),
       });
 
@@ -519,3 +521,5 @@ export const Progress = () => {
     </>
   );
 };
+
+  

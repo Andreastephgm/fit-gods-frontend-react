@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { setAuthToken } from '../services/apiClient';
+import { authFetch, setAuthToken } from '../services/apiClient';
 import { ToastNotification } from '../components/fitAlert';
 import '../styles/register.css';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export const Register = () => {
   const navigate = useNavigate();
@@ -49,7 +47,7 @@ export const Register = () => {
     };
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/register`, {
+      const response = await authFetch('/api/auth/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

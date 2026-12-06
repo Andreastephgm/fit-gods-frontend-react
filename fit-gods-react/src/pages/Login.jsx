@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { setAuthToken, setCurrentUserMemory } from '../services/apiClient';
+import { authFetch, setAuthToken, setCurrentUserMemory } from '../services/apiClient';
 import { ToastNotification } from '../components/fitAlert';
 import '../styles/login.css';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 export const Login = () => {
   const [email, setEmail] = useState('');
@@ -24,7 +22,7 @@ export const Login = () => {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/login`, {
+      const response = await authFetch('/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

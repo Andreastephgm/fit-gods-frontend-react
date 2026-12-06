@@ -1,0 +1,251 @@
+/* =========================================
+   NOTIFICACIONES TOAST (FIT GODS THEME)
+   ========================================= */
+.fg-toast-container {
+  position: fixed;
+  top: 22px;
+  right: 22px;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 370px;
+  width: calc(100% - 44px);
+  pointer-events: none;
+}
+
+.fg-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #161616, #0d0d0d);
+  border: 1px solid #2a2a2a;
+  color: #ffffff;
+  font-family: "Poppins", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+  animation: fgToastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fg-toast--success {
+  border-color: rgba(223, 255, 46, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8), 0 0 16px rgba(223, 255, 46, 0.14);
+}
+
+.fg-toast--success .fg-toast__badge {
+  background-color: rgba(223, 255, 46, 0.15);
+  color: #dfff2e;
+  border: 1px solid rgba(223, 255, 46, 0.45);
+}
+
+.fg-toast--error {
+  border-color: rgba(255, 92, 92, 0.6);
+  background: linear-gradient(145deg, #1d1212, #120c0c);
+}
+
+.fg-toast--error .fg-toast__badge {
+  background-color: rgba(255, 92, 92, 0.15);
+  color: #ff6b6b;
+  border: 1px solid rgba(255, 92, 92, 0.4);
+}
+
+.fg-toast--warning {
+  border-color: rgba(223, 255, 46, 0.45);
+}
+
+.fg-toast--warning .fg-toast__badge {
+  background-color: rgba(223, 255, 46, 0.12);
+  color: #dfff2e;
+  border: 1px solid rgba(223, 255, 46, 0.35);
+}
+
+.fg-toast__body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.4;
+}
+
+.fg-toast__badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.fg-toast__close {
+  background: transparent;
+  border: none;
+  color: #888888;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: all 0.15s ease;
+}
+
+.fg-toast__close:hover {
+  color: #dfff2e;
+  background-color: rgba(223, 255, 46, 0.08);
+}
+
+@keyframes fgToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================
+   MODAL DE CONFIRMACIÓN (FIT GODS THEME)
+   ========================================= */
+.fg-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background-color: rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fgFadeIn 0.2s ease-out;
+}
+
+.fg-confirm-modal {
+  position: relative;
+  width: 100%;
+  max-width: 410px;
+  background: linear-gradient(160deg, #161616 0%, #0b0b0b 100%);
+  border: 1px solid rgba(223, 255, 46, 0.35);
+  border-radius: 20px;
+  padding: 30px 26px 26px;
+  text-align: center;
+  box-shadow:
+    0 24px 55px rgba(0, 0, 0, 0.92),
+    0 0 28px rgba(223, 255, 46, 0.1);
+  font-family: "Poppins", Arial, sans-serif;
+  animation: fgModalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+
+.fg-confirm-modal::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #dfff2e, transparent);
+}
+
+.fg-confirm-brand {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  color: #dfff2e;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.fg-confirm-modal h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 8px;
+  letter-spacing: 0.2px;
+}
+
+.fg-confirm-modal p {
+  font-size: 13.5px;
+  color: #b0b0b0;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+.fg-confirm-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.fg-confirm-btn-cancel,
+.fg-confirm-btn-primary,
+.fg-confirm-btn-danger {
+  flex: 1;
+  max-width: 165px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font-family: "Poppins", Arial, sans-serif;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.fg-confirm-btn-cancel {
+  border: 1px solid #333333;
+  background-color: #171717;
+  color: #dcdcdc;
+  font-weight: 600;
+}
+
+.fg-confirm-btn-cancel:hover {
+  border-color: rgba(223, 255, 46, 0.5);
+  background-color: #202020;
+  color: #ffffff;
+}
+
+.fg-confirm-btn-primary,
+.fg-confirm-btn-danger {
+  border: none;
+  background-color: #dfff2e;
+  color: #000000;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(223, 255, 46, 0.25);
+}
+
+.fg-confirm-btn-primary:hover,
+.fg-confirm-btn-danger:hover {
+  background-color: #e8ff66;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 22px rgba(223, 255, 46, 0.42);
+}
+
+@keyframes fgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fgModalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}

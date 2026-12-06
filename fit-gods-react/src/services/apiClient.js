@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+const RAW_API_URL = import.meta.env.VITE_API_URL;
+const API_URL = RAW_API_URL ? String(RAW_API_URL).trim().replace(/\/+$/, '') : '';
 
 let authToken = null;
 let currentUser = null;
@@ -52,6 +53,10 @@ export function getAuthHeaders() {
 }
 
 export async function authFetch(endpoint, options = {}) {
+  if (!API_URL) {
+    throw new Error('Falta VITE_API_URL en el build actual.');
+  }
+
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
   const response = await fetch(`${API_URL}${cleanEndpoint}`, {

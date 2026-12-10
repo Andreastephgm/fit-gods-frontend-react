@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { ToastNotification } from '../components/fitAlert';
 import {
   authFetch,
   getAuthToken,
@@ -108,6 +109,7 @@ const calcularPorcentajeMeta = (pesoInicial, pesoActual, pesoMeta) => {
 export const Progress = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [toast, setToast] = useState(null);
   const usuarioInicial = location.state?.user || getCurrentUserMemory() || null;
 
   const [usuario, setUsuario] = useState(usuarioInicial);
@@ -121,6 +123,10 @@ export const Progress = () => {
   const [weight, setWeight] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ id: Date.now(), message, type });
+  };
 
   const resolverUsuarioActual = async () => {
     const enMemoria = getCurrentUserMemory();
@@ -159,7 +165,10 @@ export const Progress = () => {
         return encontrado;
       }
     } catch (error) {
-      console.error('Error al cargar datos del usuario:', error);
+      showToast(
+          data.message || 'Error al cargar datos del usuario:',
+          'error'
+        );
     }
 
     return null;
@@ -225,7 +234,10 @@ export const Progress = () => {
     e.preventDefault();
     const valor = Number(goalInput);
     if (!valor || valor <= 0 || valor > 300) {
-      alert('Ingresa una meta de peso válida (kg).');
+      showToast(
+          data.message || 'Ingresa una meta de peso válida (kg).',
+          'error'
+        );
       return;
     }
     setGoalWeight(valor);
@@ -237,7 +249,10 @@ export const Progress = () => {
     e.preventDefault();
     const valor = Number(newGoalInput);
     if (!valor || valor <= 0 || valor > 300) {
-      alert('Ingresa una nueva meta de peso válida (kg).');
+      showToast(
+          data.message || 'Ingresa una nueva meta de peso válida (kg).',
+          'error'
+        );
       return;
     }
     setGoalWeight(valor);
@@ -263,19 +278,19 @@ export const Progress = () => {
     e.preventDefault();
 
     if (date === '' || weight === '') {
-      alert('Completa la fecha y el peso.');
+      showToast('Completa la fecha y el peso.', 'error');
       return;
     }
 
     const pesoNum = Number(weight);
     if (pesoNum <= 0 || pesoNum > 300) {
-      alert('Ingresa un peso válido.');
+      showToast('Ingresa un peso válido.', 'error');
       return;
     }
 
     const token = getAuthToken();
     if (!token) {
-      alert('Inicia sesión para guardar tu progreso.');
+      showToast('Inicia sesión para guardar tu progreso.', 'error');
       navigate('/login');
       return;
     }
@@ -283,7 +298,7 @@ export const Progress = () => {
     const userResuelto = await resolverUsuarioActual();
     const idUsuarioFinal = userResuelto?.id ?? userId;
     if (!idUsuarioFinal) {
-      alert('No se pudo obtener el ID del usuario actual.');
+      showToast('No se pudo obtener el ID del usuario actual.', 'error');
       return;
     }
 
@@ -313,7 +328,7 @@ export const Progress = () => {
 
       if (!res.ok) {
         console.error('Error al guardar progreso:', data);
-        alert(data.message || data.error || 'No se pudo guardar el registro en el servidor.');
+        showToast(data.message || data.error || 'No se pudo guardar el registro en el servidor.', 'error');
         return;
       }
 
@@ -330,10 +345,10 @@ export const Progress = () => {
       setNotes('');
       setDate(new Date().toISOString().split('T')[0]);
 
-      alert('Registro guardado correctamente.');
+      showToast('Registro guardado correctamente.', 'success');
     } catch (error) {
       console.error('Error al guardar progreso:', error);
-      alert('No se pudo conectar con el servidor para guardar el registro.');
+      showToast('No se pudo conectar con el servidor para guardar el registro.', 'error');
     } finally {
       setLoading(false);
     }
